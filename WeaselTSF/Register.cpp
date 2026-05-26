@@ -49,18 +49,10 @@ BOOL RegisterProfiles() {
   CComPtr<ITfInputProcessorProfileMgr> pInputProcessorProfileMgr;
   CHECK_HR(pInputProcessorProfileMgr.CoCreateInstance(
       CLSID_TF_InputProcessorProfiles, NULL, CLSCTX_ALL));
-  WCHAR szProfile[100];
-  std::wstring profile{};
-  DWORD dwSize = GetEnvironmentVariable(L"TEXTSERVICE_PROFILE", szProfile,
-                                        ARRAYSIZE(szProfile));
-  if (dwSize > 0) {
-    profile = szProfile;
-  }
-  BOOL hansEnable = (profile == L"hans");
-  BOOL hantEnable = (profile == L"hant");
-  // fallback hans enable
-  hansEnable = hansEnable || (!hantEnable && !hansEnable);
 
+  // Japanese-only fork: only ja-JP is registered, regardless of the
+  // TEXTSERVICE_PROFILE environment variable (the installer still sets it
+  // to "ja", but the value is not load-bearing here).
   const auto text_service_desc = get_weasel_ime_name();
   const WCHAR* text_service_desc_str = text_service_desc.c_str();
   ULONG text_service_desc_len = text_service_desc.size() * sizeof(wchar_t);
@@ -76,14 +68,8 @@ BOOL RegisterProfiles() {
         hkl, 0, enable, 0);
   };
 
-  const auto hkl_hans = FindIME(TEXTSERVICE_LANGID_HANS);
-  const auto hkl_hant = FindIME(TEXTSERVICE_LANGID_HANT);
-  CHECK_HR(register_profile(TEXTSERVICE_LANGID_HANS, hkl_hans, hansEnable));
-  CHECK_HR(register_profile(TEXTSERVICE_LANGID_HANT, hkl_hant, hantEnable));
-  // WeaselIME not support these languages, so HKL is NULL
-  CHECK_HR(register_profile(TEXTSERVICE_LANGID_HONGKONG, NULL, false));
-  CHECK_HR(register_profile(TEXTSERVICE_LANGID_MACAU, NULL, false));
-  CHECK_HR(register_profile(TEXTSERVICE_LANGID_SINGAPORE, NULL, false));
+  const auto hkl_ja = FindIME(TEXTSERVICE_LANGID_JA);
+  CHECK_HR(register_profile(TEXTSERVICE_LANGID_JA, hkl_ja, TRUE));
 #undef CHECK_HR
 
   return TRUE;
@@ -98,6 +84,10 @@ void UnregisterProfiles() {
     pInputProcessorProfileMgr->UnregisterProfile(c_clsidTextService, id,
                                                  c_guidProfile, 0);
   };
+  unregister_profile(TEXTSERVICE_LANGID_JA);
+  // Best-effort cleanup for any stale Chinese registrations left from an
+  // earlier build of this fork. Calls against profiles that were never
+  // registered are no-ops at the TSF layer.
   unregister_profile(TEXTSERVICE_LANGID_HANS);
   unregister_profile(TEXTSERVICE_LANGID_HANT);
   unregister_profile(TEXTSERVICE_LANGID_HONGKONG);

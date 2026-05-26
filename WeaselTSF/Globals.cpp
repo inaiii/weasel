@@ -7,19 +7,23 @@ LONG g_cRefDll = -1;
 
 CRITICAL_SECTION g_cs;
 
-// {A3F4CDED-B1E9-41EE-9CA6-7B4D0DE6CB0A}
+// {7F2863F7-65E7-4B2F-B5D3-B1A17D79A19E}
+// Japanese-only fork — distinct from official Weasel
+// (A3F4CDED-B1E9-41EE-9CA6-7B4D0DE6CB0A) so both can coexist.
 static const GUID c_clsidTextService = {
-    0xa3f4cded,
-    0xb1e9,
-    0x41ee,
-    {0x9c, 0xa6, 0x7b, 0x4d, 0xd, 0xe6, 0xcb, 0xa}};
+    0x7f2863f7,
+    0x65e7,
+    0x4b2f,
+    {0xb5, 0xd3, 0xb1, 0xa1, 0x7d, 0x79, 0xa1, 0x9e}};
 
-// {3D02CAB6-2B8E-4781-BA20-1C9267529467}
+// {723E47A8-734A-4FB4-A9C1-57674CFD7AEE}
+// Japanese-only fork — distinct from official Weasel
+// (3D02CAB6-2B8E-4781-BA20-1C9267529467) so both can coexist.
 static const GUID c_guidProfile = {
-    0x3d02cab6,
-    0x2b8e,
-    0x4781,
-    {0xba, 0x20, 0x1c, 0x92, 0x67, 0x52, 0x94, 0x67}};
+    0x723e47a8,
+    0x734a,
+    0x4fb4,
+    {0xa9, 0xc1, 0x57, 0x67, 0x4c, 0xfd, 0x7a, 0xee}};
 
 // {341F9E3A-B8AD-499D-936C-48701E329FB2}
 static const GUID c_guidLangBarItemButton = {

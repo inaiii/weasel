@@ -55,7 +55,10 @@ static std::wstring install_dir() {
 }
 
 static int CustomInstall(bool installing) {
-  bool hant = false;
+  // Japanese-only fork: language choice is fixed to ja-JP and not user-tunable.
+  // `hant` is kept as a parameter for install() ABI compatibility but
+  // is always false here and ignored by the installer.
+  constexpr bool hant = false;
   bool silent = false;
   std::wstring user_dir;
 
@@ -66,18 +69,10 @@ static int CustomInstall(bool installing) {
     WCHAR value[MAX_PATH];
     DWORD len = sizeof(value);
     DWORD type = 0;
-    DWORD data = 0;
     ret =
         RegQueryValueEx(hKey, L"RimeUserDir", NULL, &type, (LPBYTE)value, &len);
     if (ret == ERROR_SUCCESS && type == REG_SZ) {
       user_dir = value;
-    }
-    len = sizeof(data);
-    ret = RegQueryValueEx(hKey, L"Hant", NULL, &type, (LPBYTE)&data, &len);
-    if (ret == ERROR_SUCCESS && type == REG_DWORD) {
-      hant = (data != 0);
-      if (installing)
-        silent = true;
     }
     RegCloseKey(hKey);
   }
@@ -91,7 +86,6 @@ static int CustomInstall(bool installing) {
       if (!installing)
         return 1;  // aborted by user
     } else {
-      hant = dlg.hant;
       user_dir = dlg.user_dir;
       _has_installed = dlg.installed;
     }
@@ -110,13 +104,6 @@ static int CustomInstall(bool installing) {
                        REG_SZ, false);
   if (FAILED(HRESULT_FROM_WIN32(ret))) {
     MSG_BY_IDS(IDS_STR_ERR_WRITE_USER_DIR, IDS_STR_INSTALL_FAILED,
-               MB_ICONERROR | MB_OK);
-    return 1;
-  }
-  ret = SetRegKeyValue(HKEY_CURRENT_USER, KEY, L"Hant", (hant ? 1 : 0),
-                       REG_DWORD, false);
-  if (FAILED(HRESULT_FROM_WIN32(ret))) {
-    MSG_BY_IDS(IDS_STR_ERR_WRITE_HANT, IDS_STR_INSTALL_FAILED,
                MB_ICONERROR | MB_OK);
     return 1;
   }
@@ -160,12 +147,12 @@ static int Run(LPTSTR lpCmdLine) {
           L"Usage: WeaselSetup.exe [options]\n"
           L"/? or /help    - Show this help message\n"
           L"/u             - Uninstall Weasel\n"
-          L"/i             - Install Weasel\n"
-          L"/s             - Install Weasel (Simplified Chinese)\n"
-          L"/t             - Install Weasel (Traditional Chinese)\n"
-          L"/ls            - Set Weasel language to Simplified Chinese\n"
-          L"/lt            - Set Weasel language to Traditional Chinese\n"
-          L"/le            - Set Weasel language to English\n"
+          L"/i             - Install Weasel (Japanese, with UI)\n"
+          L"/j             - Install Weasel (Japanese, silent)\n"
+          L"/s, /t         - Aliases of /j (kept for upstream-script compat)\n"
+          L"/ls            - Set UI language to Simplified Chinese\n"
+          L"/lt            - Set UI language to Traditional Chinese\n"
+          L"/le            - Set UI language to English\n"
           L"/eu            - Enable automatic update check\n"
           L"/du            - Disable automatic update check\n"
           L"/toggleime     - Toggle IME on open/close(ctrl+space)\n"
@@ -231,12 +218,13 @@ static int Run(LPTSTR lpCmdLine) {
     return RestartAsAdmin(lpCmdLine);
   }
 
-  bool hans = !wcscmp(L"/s", lpCmdLine);
-  if (hans)
+  // Japanese-only fork: any of /j, /s, /t and the no-argument path all
+  // produce a ja-JP install. /s and /t are kept as aliases for compatibility
+  // with scripts that targeted the upstream Chinese installer.
+  if (!wcscmp(L"/j", lpCmdLine) || !wcscmp(L"/s", lpCmdLine) ||
+      !wcscmp(L"/t", lpCmdLine)) {
     return install(false, silent);
-  bool hant = !wcscmp(L"/t", lpCmdLine);
-  if (hant)
-    return install(true, silent);
+  }
   bool installing = !wcscmp(L"/i", lpCmdLine);
   return CustomInstall(installing);
 }

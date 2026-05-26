@@ -4,6 +4,12 @@
 #include "stdafx.h"
 #include <WeaselConstants.h>
 
+// Japanese-only fork: TSF profile is registered exclusively under ja-JP.
+// The HANS/HANT macros below are retained because LanguageBar.cpp uses them
+// to pick UI tooltip/menu language based on the user's `Language` setting
+// (chs/cht/eng) — a concept independent of the TSF profile LANGID.
+#define TEXTSERVICE_LANGID_JA \
+  MAKELANGID(LANG_JAPANESE, SUBLANG_JAPANESE_JAPAN)
 #define TEXTSERVICE_LANGID_HANT \
   MAKELANGID(LANG_CHINESE, SUBLANG_CHINESE_TRADITIONAL)
 #define TEXTSERVICE_LANGID_HONGKONG \

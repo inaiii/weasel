@@ -8,28 +8,26 @@
 #include <WeaselUtility.h>
 #include "InstallOptionsDlg.h"
 
-// {A3F4CDED-B1E9-41EE-9CA6-7B4D0DE6CB0A}
+// {7F2863F7-65E7-4B2F-B5D3-B1A17D79A19E} — Japanese-only fork CLSID.
+// Must stay in sync with WeaselTSF/Globals.cpp.
 static const GUID c_clsidTextService = {
-    0xa3f4cded,
-    0xb1e9,
-    0x41ee,
-    {0x9c, 0xa6, 0x7b, 0x4d, 0xd, 0xe6, 0xcb, 0xa}};
+    0x7f2863f7,
+    0x65e7,
+    0x4b2f,
+    {0xb5, 0xd3, 0xb1, 0xa1, 0x7d, 0x79, 0xa1, 0x9e}};
 
-// {3D02CAB6-2B8E-4781-BA20-1C9267529467}
+// {723E47A8-734A-4FB4-A9C1-57674CFD7AEE} — Japanese-only fork Profile GUID.
+// Must stay in sync with WeaselTSF/Globals.cpp.
 static const GUID c_guidProfile = {
-    0x3d02cab6,
-    0x2b8e,
-    0x4781,
-    {0xba, 0x20, 0x1c, 0x92, 0x67, 0x52, 0x94, 0x67}};
+    0x723e47a8,
+    0x734a,
+    0x4fb4,
+    {0xa9, 0xc1, 0x57, 0x67, 0x4c, 0xfd, 0x7a, 0xee}};
 
-// if in the future, option hant is extended, maybe a function to generate this
-// info is required
-#define PSZTITLE_HANS                                                     \
-  L"0804:{A3F4CDED-B1E9-41EE-9CA6-7B4D0DE6CB0A}{3D02CAB6-2B8E-4781-BA20-" \
-  L"1C9267529467}"
-#define PSZTITLE_HANT                                                     \
-  L"0404:{A3F4CDED-B1E9-41EE-9CA6-7B4D0DE6CB0A}{3D02CAB6-2B8E-4781-BA20-" \
-  L"1C9267529467}"
+// 0411 = ja-JP LANGID; GUIDs match c_clsidTextService and c_guidProfile above.
+#define PSZTITLE_JA                                                       \
+  L"0411:{7F2863F7-65E7-4B2F-B5D3-B1A17D79A19E}{723E47A8-734A-4FB4-A9C1-" \
+  L"57674CFD7AEE}"
 #define ILOT_UNINSTALL 0x00000001
 typedef HRESULT(WINAPI* PTF_INSTALLLAYOUTORTIP)(LPCWSTR psz, DWORD dwFlags);
 
@@ -274,7 +272,7 @@ int uninstall_ime_file(const std::wstring& ext,
 // 注册IME输入法
 // `register_ime` (IMM/.ime) support removed — TSF-only build
 
-void enable_profile(BOOL fEnable, bool hant) {
+void enable_profile(BOOL fEnable, bool /*hant*/) {
   HRESULT hr;
   ITfInputProcessorProfiles* pProfiles = NULL;
 
@@ -283,7 +281,7 @@ void enable_profile(BOOL fEnable, bool hant) {
                         (LPVOID*)&pProfiles);
 
   if (SUCCEEDED(hr)) {
-    LANGID lang_id = hant ? 0x0404 : 0x0804;
+    const LANGID lang_id = 0x0411;  // ja-JP
     if (fEnable) {
       pProfiles->EnableLanguageProfile(c_clsidTextService, lang_id,
                                        c_guidProfile, fEnable);
@@ -317,8 +315,7 @@ int register_text_service(const std::wstring& tsf_path,
   // if (silent)  // always silent
   { params = L" /s " + params; }
 
-  if (!SetEnvironmentVariable(L"TEXTSERVICE_PROFILE",
-                              hant ? L"hant" : L"hans")) {
+  if (!SetEnvironmentVariable(L"TEXTSERVICE_PROFILE", L"ja")) {
     throw std::runtime_error("SetEnvironmentVariable failed");
   }
 
@@ -400,10 +397,7 @@ int install(bool hant, bool silent) {
     pfnInstallLayoutOrTip =
         (PTF_INSTALLLAYOUTORTIP)GetProcAddress(hInputDLL, "InstallLayoutOrTip");
     if (pfnInstallLayoutOrTip) {
-      if (hant)
-        (*pfnInstallLayoutOrTip)(PSZTITLE_HANT, 0);
-      else
-        (*pfnInstallLayoutOrTip)(PSZTITLE_HANS, 0);
+      (*pfnInstallLayoutOrTip)(PSZTITLE_JA, 0);
     }
     FreeLibrary(hInputDLL);
   }
@@ -436,30 +430,14 @@ int uninstall(bool silent) {
   // 注销输入法
   int retval = 0;
 
-  const WCHAR KEY[] = L"Software\\Rime\\Weasel";
-  HKEY hKey;
-  LSTATUS ret = RegOpenKey(HKEY_CURRENT_USER, KEY, &hKey);
-  if (ret == ERROR_SUCCESS) {
-    DWORD type = 0;
-    DWORD data = 0;
-    DWORD len = sizeof(data);
-    ret = RegQueryValueEx(hKey, L"Hant", NULL, &type, (LPBYTE)&data, &len);
-    if (ret == ERROR_SUCCESS && type == REG_DWORD) {
-      HMODULE hInputDLL = LoadLibrary(TEXT("input.dll"));
-      if (hInputDLL) {
-        PTF_INSTALLLAYOUTORTIP pfnInstallLayoutOrTip;
-        pfnInstallLayoutOrTip = (PTF_INSTALLLAYOUTORTIP)GetProcAddress(
-            hInputDLL, "InstallLayoutOrTip");
-        if (pfnInstallLayoutOrTip) {
-          if (data != 0)
-            (*pfnInstallLayoutOrTip)(PSZTITLE_HANT, ILOT_UNINSTALL);
-          else
-            (*pfnInstallLayoutOrTip)(PSZTITLE_HANS, ILOT_UNINSTALL);
-        }
-        FreeLibrary(hInputDLL);
-      }
+  HMODULE hInputDLL = LoadLibrary(TEXT("input.dll"));
+  if (hInputDLL) {
+    PTF_INSTALLLAYOUTORTIP pfnInstallLayoutOrTip =
+        (PTF_INSTALLLAYOUTORTIP)GetProcAddress(hInputDLL, "InstallLayoutOrTip");
+    if (pfnInstallLayoutOrTip) {
+      (*pfnInstallLayoutOrTip)(PSZTITLE_JA, ILOT_UNINSTALL);
     }
-    RegCloseKey(hKey);
+    FreeLibrary(hInputDLL);
   }
 
   // IMM/.ime support removed; only uninstall TSF/.dll
