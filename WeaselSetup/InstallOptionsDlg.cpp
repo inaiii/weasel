@@ -7,24 +7,25 @@
 int uninstall(bool silent);
 
 InstallOptionsDialog::InstallOptionsDialog()
-    : installed(false), hant(false), user_dir() {}
+    : installed(false), use_en(false), user_dir() {}
 
 InstallOptionsDialog::~InstallOptionsDialog() {}
 
 LRESULT InstallOptionsDialog::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&) {
-  cn_.Attach(GetDlgItem(IDC_RADIO_CN));
-  tw_.Attach(GetDlgItem(IDC_RADIO_TW));
+  ja_.Attach(GetDlgItem(IDC_RADIO_CN));
+  en_.Attach(GetDlgItem(IDC_RADIO_TW));
   remove_.Attach(GetDlgItem(IDC_REMOVE));
   default_dir_.Attach(GetDlgItem(IDC_RADIO_DEFAULT_DIR));
   custom_dir_.Attach(GetDlgItem(IDC_RADIO_CUSTOM_DIR));
   dir_.Attach(GetDlgItem(IDC_EDIT_DIR));
 
-  // Japanese-only fork: hide the simplified/traditional Chinese radios.
-  // The .rc resource is intentionally left untouched (.rc files are UTF-16
-  // and the legacy groupbox is harmless if empty), so the controls are simply
-  // not shown at runtime.
-  cn_.ShowWindow(SW_HIDE);
-  tw_.ShowWindow(SW_HIDE);
+  // ja/en fork: reuse the two upstream Chinese radios for Japanese / English.
+  // The .rc is left untouched (it is UTF-16 LE) — labels are overridden at
+  // runtime instead.
+  ja_.SetWindowTextW(L"日本語");
+  en_.SetWindowTextW(L"English (United States)");
+  CheckRadioButton(IDC_RADIO_CN, IDC_RADIO_TW,
+                   use_en ? IDC_RADIO_TW : IDC_RADIO_CN);
 
   CheckRadioButton(
       IDC_RADIO_DEFAULT_DIR, IDC_RADIO_CUSTOM_DIR,
@@ -54,8 +55,9 @@ LRESULT InstallOptionsDialog::OnClose(UINT, WPARAM, LPARAM, BOOL&) {
 }
 
 LRESULT InstallOptionsDialog::OnOK(WORD, WORD code, HWND, BOOL&) {
-  // Japanese-only fork: language choice is fixed to ja-JP; hant stays false.
-  hant = false;
+  // IDC_RADIO_CN is the Japanese radio, IDC_RADIO_TW is the English radio
+  // (see OnInitDialog where the upstream Chinese controls are repurposed).
+  use_en = (IsDlgButtonChecked(IDC_RADIO_TW) == BST_CHECKED);
   if (IsDlgButtonChecked(IDC_RADIO_CUSTOM_DIR) == BST_CHECKED) {
     CStringW text;
     dir_.GetWindowTextW(text);

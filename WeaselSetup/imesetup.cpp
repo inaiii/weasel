@@ -24,9 +24,13 @@ static const GUID c_guidProfile = {
     0x4fb4,
     {0xa9, 0xc1, 0x57, 0x67, 0x4c, 0xfd, 0x7a, 0xee}};
 
-// 0411 = ja-JP LANGID; GUIDs match c_clsidTextService and c_guidProfile above.
+// 0411 = ja-JP LANGID; 0409 = en-US LANGID. GUIDs match c_clsidTextService
+// and c_guidProfile above.
 #define PSZTITLE_JA                                                       \
   L"0411:{7F2863F7-65E7-4B2F-B5D3-B1A17D79A19E}{723E47A8-734A-4FB4-A9C1-" \
+  L"57674CFD7AEE}"
+#define PSZTITLE_EN                                                       \
+  L"0409:{7F2863F7-65E7-4B2F-B5D3-B1A17D79A19E}{723E47A8-734A-4FB4-A9C1-" \
   L"57674CFD7AEE}"
 #define ILOT_UNINSTALL 0x00000001
 typedef HRESULT(WINAPI* PTF_INSTALLLAYOUTORTIP)(LPCWSTR psz, DWORD dwFlags);
@@ -113,12 +117,12 @@ typedef int (*ime_register_func)(const std::wstring& ime_path,
                                  bool register_ime,
                                  bool is_wow64,
                                  bool is_wowarm,
-                                 bool hant,
+                                 bool use_en,
                                  bool silent);
 
 int install_ime_file(std::wstring& srcPath,
                      const std::wstring& ext,
-                     bool hant,
+                     bool use_en,
                      bool silent,
                      ime_register_func func) {
   WCHAR path[MAX_PATH];
@@ -143,7 +147,7 @@ int install_ime_file(std::wstring& srcPath,
                           MB_ICONERROR | MB_OK);
     return 1;
   }
-  retval += func(destPath, true, false, false, hant, silent);
+  retval += func(destPath, true, false, false, use_en, silent);
   if (is_wow64()) {
     PVOID OldValue = NULL;
     // PW64DW64FR fnWow64DisableWow64FsRedirection =
@@ -172,7 +176,7 @@ int install_ime_file(std::wstring& srcPath,
                                 IDS_STR_INSTALL_FAILED, MB_ICONERROR | MB_OK);
           return 1;
         }
-        retval += func(destPathARM32, true, true, true, hant, silent);
+        retval += func(destPathARM32, true, true, true, use_en, silent);
       }
 
       // Then install the ARM64 (and x64) version.
@@ -201,8 +205,7 @@ int install_ime_file(std::wstring& srcPath,
         return 1;
       }
 
-      // Since weaselARM64X is just a redirector we don't have separate
-      // HANS and HANT variants.
+      // weaselARM64X is just a redirector — single binary for both languages.
       srcPath = std::wstring(drive) + dir + L"weaselARM64X" + ext;
     } else {
       ireplace_last(srcPath, ext, L"x64" + ext);
@@ -213,7 +216,7 @@ int install_ime_file(std::wstring& srcPath,
                             MB_ICONERROR | MB_OK);
       return 1;
     }
-    retval += func(destPath, true, true, false, hant, silent);
+    retval += func(destPath, true, true, false, use_en, silent);
     if (Wow64RevertWow64FsRedirection(OldValue) == FALSE) {
       MSG_NOT_SILENT_BY_IDS(silent, IDS_STR_ERRRECOVERFSREDIRECT,
                             IDS_STR_INSTALL_FAILED, MB_ICONERROR | MB_OK);
@@ -272,7 +275,7 @@ int uninstall_ime_file(const std::wstring& ext,
 // 注册IME输入法
 // `register_ime` (IMM/.ime) support removed — TSF-only build
 
-void enable_profile(BOOL fEnable, bool /*hant*/) {
+void enable_profile(BOOL fEnable, bool use_en) {
   HRESULT hr;
   ITfInputProcessorProfiles* pProfiles = NULL;
 
@@ -281,14 +284,18 @@ void enable_profile(BOOL fEnable, bool /*hant*/) {
                         (LPVOID*)&pProfiles);
 
   if (SUCCEEDED(hr)) {
-    const LANGID lang_id = 0x0411;  // ja-JP
+    const LANGID lang_id = use_en ? 0x0409 : 0x0411;  // en-US : ja-JP
     if (fEnable) {
       pProfiles->EnableLanguageProfile(c_clsidTextService, lang_id,
                                        c_guidProfile, fEnable);
       pProfiles->EnableLanguageProfileByDefault(c_clsidTextService, lang_id,
                                                 c_guidProfile, fEnable);
     } else {
-      pProfiles->RemoveLanguageProfile(c_clsidTextService, lang_id,
+      // On uninstall the user-visible profile could be either, so remove both
+      // best-effort — calls for a profile that was never added are no-ops.
+      pProfiles->RemoveLanguageProfile(c_clsidTextService, 0x0411,
+                                       c_guidProfile);
+      pProfiles->RemoveLanguageProfile(c_clsidTextService, 0x0409,
                                        c_guidProfile);
     }
 
@@ -301,12 +308,12 @@ int register_text_service(const std::wstring& tsf_path,
                           bool register_ime,
                           bool is_wow64,
                           bool is_wowarm32,
-                          bool hant,
+                          bool use_en,
                           bool silent) {
   using RegisterServerFunction = HRESULT(STDAPICALLTYPE*)();
 
   if (!register_ime)
-    enable_profile(FALSE, hant);
+    enable_profile(FALSE, use_en);
 
   std::wstring params = L" \"" + tsf_path + L"\"";
   if (!register_ime) {
@@ -315,7 +322,8 @@ int register_text_service(const std::wstring& tsf_path,
   // if (silent)  // always silent
   { params = L" /s " + params; }
 
-  if (!SetEnvironmentVariable(L"TEXTSERVICE_PROFILE", L"ja")) {
+  if (!SetEnvironmentVariable(L"TEXTSERVICE_PROFILE",
+                              use_en ? L"en" : L"ja")) {
     throw std::runtime_error("SetEnvironmentVariable failed");
   }
 
@@ -351,16 +359,16 @@ int register_text_service(const std::wstring& tsf_path,
   }
 
   if (register_ime)
-    enable_profile(TRUE, hant);
+    enable_profile(TRUE, use_en);
 
   return 0;
 }
 
-int install(bool hant, bool silent) {
+int install(bool use_en, bool silent) {
   std::wstring ime_src_path;
   int retval = 0;
 
-  retval += install_ime_file(ime_src_path, L".dll", hant, silent,
+  retval += install_ime_file(ime_src_path, L".dll", use_en, silent,
                              &register_text_service);
 
   // 写注册表
@@ -397,7 +405,7 @@ int install(bool hant, bool silent) {
     pfnInstallLayoutOrTip =
         (PTF_INSTALLLAYOUTORTIP)GetProcAddress(hInputDLL, "InstallLayoutOrTip");
     if (pfnInstallLayoutOrTip) {
-      (*pfnInstallLayoutOrTip)(PSZTITLE_JA, 0);
+      (*pfnInstallLayoutOrTip)(use_en ? PSZTITLE_EN : PSZTITLE_JA, 0);
     }
     FreeLibrary(hInputDLL);
   }
@@ -435,7 +443,10 @@ int uninstall(bool silent) {
     PTF_INSTALLLAYOUTORTIP pfnInstallLayoutOrTip =
         (PTF_INSTALLLAYOUTORTIP)GetProcAddress(hInputDLL, "InstallLayoutOrTip");
     if (pfnInstallLayoutOrTip) {
+      // Uninstall whichever language the user originally chose — calls for a
+      // TIP that was never added are no-ops.
       (*pfnInstallLayoutOrTip)(PSZTITLE_JA, ILOT_UNINSTALL);
+      (*pfnInstallLayoutOrTip)(PSZTITLE_EN, ILOT_UNINSTALL);
     }
     FreeLibrary(hInputDLL);
   }

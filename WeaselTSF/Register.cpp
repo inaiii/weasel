@@ -50,9 +50,10 @@ BOOL RegisterProfiles() {
   CHECK_HR(pInputProcessorProfileMgr.CoCreateInstance(
       CLSID_TF_InputProcessorProfiles, NULL, CLSCTX_ALL));
 
-  // Japanese-only fork: only ja-JP is registered, regardless of the
-  // TEXTSERVICE_PROFILE environment variable (the installer still sets it
-  // to "ja", but the value is not load-bearing here).
+  // Japanese/English fork: register the same text service under both ja-JP
+  // and en-US so the installer can add either to the user's keyboard layout
+  // list via InstallLayoutOrTip. TEXTSERVICE_PROFILE is no longer load-bearing
+  // here.
   const auto text_service_desc = get_weasel_ime_name();
   const WCHAR* text_service_desc_str = text_service_desc.c_str();
   ULONG text_service_desc_len = text_service_desc.size() * sizeof(wchar_t);
@@ -70,6 +71,8 @@ BOOL RegisterProfiles() {
 
   const auto hkl_ja = FindIME(TEXTSERVICE_LANGID_JA);
   CHECK_HR(register_profile(TEXTSERVICE_LANGID_JA, hkl_ja, TRUE));
+  const auto hkl_en = FindIME(TEXTSERVICE_LANGID_EN_US);
+  CHECK_HR(register_profile(TEXTSERVICE_LANGID_EN_US, hkl_en, TRUE));
 #undef CHECK_HR
 
   return TRUE;
@@ -85,6 +88,7 @@ void UnregisterProfiles() {
                                                  c_guidProfile, 0);
   };
   unregister_profile(TEXTSERVICE_LANGID_JA);
+  unregister_profile(TEXTSERVICE_LANGID_EN_US);
   // Best-effort cleanup for any stale Chinese registrations left from an
   // earlier build of this fork. Calls against profiles that were never
   // registered are no-ops at the TSF layer.

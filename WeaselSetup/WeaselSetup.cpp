@@ -41,7 +41,7 @@ int WINAPI _tWinMain(HINSTANCE hInstance,
 
   return nRet;
 }
-int install(bool hant, bool silent);
+int install(bool use_en, bool silent);
 int uninstall(bool silent);
 bool has_installed();
 
@@ -55,10 +55,8 @@ static std::wstring install_dir() {
 }
 
 static int CustomInstall(bool installing) {
-  // Japanese-only fork: language choice is fixed to ja-JP and not user-tunable.
-  // `hant` is kept as a parameter for install() ABI compatibility but
-  // is always false here and ignored by the installer.
-  constexpr bool hant = false;
+  // ja/en fork: language is chosen in the install dialog (defaults to ja).
+  bool use_en = false;
   bool silent = false;
   std::wstring user_dir;
 
@@ -80,18 +78,19 @@ static int CustomInstall(bool installing) {
   if (!silent) {
     InstallOptionsDialog dlg;
     dlg.installed = _has_installed;
-    dlg.hant = hant;
+    dlg.use_en = use_en;
     dlg.user_dir = user_dir;
     if (IDOK != dlg.DoModal()) {
       if (!installing)
         return 1;  // aborted by user
     } else {
       user_dir = dlg.user_dir;
+      use_en = dlg.use_en;
       _has_installed = dlg.installed;
     }
   }
   if (!_has_installed)
-    if (0 != install(hant, silent))
+    if (0 != install(use_en, silent))
       return 1;
 
   if (user_dir.empty()) {
@@ -147,9 +146,9 @@ static int Run(LPTSTR lpCmdLine) {
           L"Usage: WeaselSetup.exe [options]\n"
           L"/? or /help    - Show this help message\n"
           L"/u             - Uninstall Weasel\n"
-          L"/i             - Install Weasel (Japanese, with UI)\n"
-          L"/j             - Install Weasel (Japanese, silent)\n"
-          L"/s, /t         - Aliases of /j (kept for upstream-script compat)\n"
+          L"/i             - Install Weasel (with UI, pick ja/en)\n"
+          L"/j, /s         - Install Weasel (Japanese, silent)\n"
+          L"/e, /t         - Install Weasel (English US, silent)\n"
           L"/ls            - Set UI language to Simplified Chinese\n"
           L"/lt            - Set UI language to Traditional Chinese\n"
           L"/le            - Set UI language to English\n"
@@ -218,12 +217,16 @@ static int Run(LPTSTR lpCmdLine) {
     return RestartAsAdmin(lpCmdLine);
   }
 
-  // Japanese-only fork: any of /j, /s, /t and the no-argument path all
-  // produce a ja-JP install. /s and /t are kept as aliases for compatibility
-  // with scripts that targeted the upstream Chinese installer.
-  if (!wcscmp(L"/j", lpCmdLine) || !wcscmp(L"/s", lpCmdLine) ||
-      !wcscmp(L"/t", lpCmdLine)) {
+  // ja/en fork:
+  //   /j (or upstream /s) → silent install for Japanese
+  //   /e (or upstream /t) → silent install for English (US)
+  // /s and /t are kept as aliases of /j and /e respectively so scripts that
+  // targeted the upstream Chinese installer still pick a sensible default.
+  if (!wcscmp(L"/j", lpCmdLine) || !wcscmp(L"/s", lpCmdLine)) {
     return install(false, silent);
+  }
+  if (!wcscmp(L"/e", lpCmdLine) || !wcscmp(L"/t", lpCmdLine)) {
+    return install(true, silent);
   }
   bool installing = !wcscmp(L"/i", lpCmdLine);
   return CustomInstall(installing);

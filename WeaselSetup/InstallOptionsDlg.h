@@ -75,7 +75,7 @@ class InstallOptionsDialog : public CDialogImpl<InstallOptionsDialog> {
   ~InstallOptionsDialog();
 
   bool installed;
-  bool hant;
+  bool use_en;
   std::wstring user_dir;
 
  protected:
@@ -96,8 +96,10 @@ class InstallOptionsDialog : public CDialogImpl<InstallOptionsDialog> {
   LRESULT OnUseDefaultDir(WORD, WORD code, HWND, BOOL&);
   LRESULT OnUseCustomDir(WORD, WORD code, HWND, BOOL&);
 
-  CButton cn_;
-  CButton tw_;
+  // Radio controls share the upstream IDC_RADIO_CN / IDC_RADIO_TW resource
+  // IDs — the variable names are renamed for clarity but the .rc is untouched.
+  CButton ja_;
+  CButton en_;
   CButton remove_;
   CButton default_dir_;
   CButton custom_dir_;
