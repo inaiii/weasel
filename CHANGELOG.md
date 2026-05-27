@@ -1,3 +1,16 @@
+<a name="0.17.4-ja-en"></a>
+## [0.17.4-ja-en](https://github.com/inaiii/weasel/compare/0.17.4...0.17.4-ja-en)(2026-05-28)
+
+基于上游 [0.17.4](#0.17.4) 的 fork，将 Weasel 注册为日语 / 英语（美国）IME，可与官方 Weasel 并存。
+
+### 主要更新
+* 安装时可选择将 Weasel 注册为「日本語」或「English (United States)」IME（默认日语）
+* 使用全新的 TSF CLSID / Profile GUID，与上游 Weasel 不冲突，两者可同时安装
+* `WeaselSetup.exe` 新增 `/j`（日语，silent）与 `/e`（英语，silent）开关；上游的 `/s`、`/t` 分别保留为 `/j` / `/e` 的 alias
+
+### 上游变更
+本版本同时包含上游 [0.17.4](#0.17.4) 的全部修复。
+
 <a name="0.17.4"></a>
 ## [0.17.4](https://github.com/rime/weasel/compare/0.17.3...0.17.4)(2025-06-04)
 
