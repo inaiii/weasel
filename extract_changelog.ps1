@@ -11,13 +11,15 @@ foreach ($line in $changeLog) {
   if ($versionLine) {
     $version = $Matches.1
     if (-Not $found) {
-      if ($version -ne $tag) {
+      # Japanese-only fork: accept tags like "<version>-ja" in addition to
+      # an exact match, so fork releases can reuse upstream changelog entries.
+      if ($version -ne $tag -and $tag -notmatch "^$([regex]::Escape($version))-") {
         # version mismatch
         Write-Output "version mismatch: changelog is ${version} but tag is ${tag}"
         exit 1
       } else {
         $found = $true
-        Write-Output "extracting changelog for ${version}"
+        Write-Output "extracting changelog for ${version} (tag ${tag})"
         continue
       }
     } else {
